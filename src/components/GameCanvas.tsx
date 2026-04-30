@@ -2,9 +2,10 @@ import React, { useEffect } from 'react'
 
 interface GameCanvasProps {
   canvasRef: React.RefObject<HTMLCanvasElement | null>
+  visible?: boolean
 }
 
-export function GameCanvas({ canvasRef }: GameCanvasProps) {
+export function GameCanvas({ canvasRef, visible = true }: GameCanvasProps) {
   // Keep canvas pixel dimensions synced to viewport on resize
   useEffect(() => {
     const canvas = canvasRef.current
@@ -26,9 +27,9 @@ export function GameCanvas({ canvasRef }: GameCanvasProps) {
       style={{
         position:    'fixed',
         inset:       0,
-        display:     'block',
-        touchAction: 'none',   // prevents scroll hijack on mobile
-        cursor:      'none',   // hide OS cursor; we draw our own crosshair
+        display:     visible ? 'block' : 'none',
+        touchAction: 'none',
+        cursor:      visible ? 'none' : 'default',
       }}
     />
   )

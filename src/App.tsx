@@ -14,12 +14,10 @@ export default function App() {
   const gameState = useGameStore((s) => s.gameState)
   const inputMode = useGameStore((s) => s.inputMode)
 
-  const { initGame, fireShot, startExhale, stopExhale } = useGameLoop(canvasRef, videoRef)
+  const { initGame, fireShot, startExhale, stopExhale, resetGame } = useGameLoop(canvasRef, videoRef)
 
   const handlePlayAgain = () => {
-    useGameStore.getState().reset()
-    // Reset re-init guard so user can start fresh
-    useGameStore.getState().setGameState('IDLE')
+    resetGame()  // stops RAF, clears session, resets initializedRef → IDLE
   }
 
   return (
@@ -27,21 +25,24 @@ export default function App() {
       {/* Hidden video element always mounted so ref is available for bio boot */}
       <HiddenVideo videoRef={videoRef} />
 
+      {/*
+        GameCanvas is ALWAYS mounted so canvasRef.current is populated
+        before initGame() reads it. It is hidden (display:none) during IDLE.
+      */}
+      <GameCanvas canvasRef={canvasRef} visible={gameState !== 'IDLE'} />
+
       {/* State machine router */}
       {gameState === 'IDLE' && (
         <StartScreen onSelect={initGame} />
       )}
 
       {(gameState === 'PLAYING' || gameState === 'WIN') && (
-        <>
-          <GameCanvas canvasRef={canvasRef} />
-          <HUD
-            inputMode={inputMode}
-            onFire={fireShot}
-            onExhaleDown={startExhale}
-            onExhaleUp={stopExhale}
-          />
-        </>
+        <HUD
+          inputMode={inputMode}
+          onFire={fireShot}
+          onExhaleDown={startExhale}
+          onExhaleUp={stopExhale}
+        />
       )}
 
       {gameState === 'WIN' && (

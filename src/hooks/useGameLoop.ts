@@ -363,9 +363,13 @@ export function useGameLoop(
 
     // Init canvas & engine
     const canvas = canvasRef.current
-    if (!canvas) return
-    canvas.width  = window.innerWidth
-    canvas.height = window.innerHeight
+    if (!canvas) {
+      console.error('[Zero-Point] Canvas ref is null at initGame time')
+      return
+    }
+    // Use the actual rendered size so pixel coords match layout coords
+    canvas.width  = canvas.offsetWidth  || window.innerWidth
+    canvas.height = canvas.offsetHeight || window.innerHeight
 
     engineRef.current = initEngineState(canvas.width, canvas.height)
     startTimeRef.current = Date.now()
@@ -379,27 +383,40 @@ export function useGameLoop(
     rafIdRef.current = requestAnimationFrame(gameLoop)
   }, [canvasRef, videoRef, handlePointerMove, handlePointerDown, gameLoop])
 
-  // ── Cleanup on unmount ────────────────────────────────────────────────────
-  useEffect(() => {
-    return () => {
-      cancelAnimationFrame(rafIdRef.current)
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const session = sessionRef.current as any
-      if (session) {
-        try { session.stop()    } catch (_) {}
-        try { session.dispose() } catch (_) {}
-      }
-      if (streamRef.current) {
-        streamRef.current.getTracks().forEach((t) => t.stop())
-      }
-      const canvas = canvasRef.current
-      if (canvas) {
-        canvas.removeEventListener('pointermove', handlePointerMove)
-        canvas.removeEventListener('pointerdown', handlePointerDown)
-      }
-      initializedRef.current = false
+  // ── resetGame — called by Play Again ─────────────────────────────────────
+  const resetGame = useCallback(() => {
+    cancelAnimationFrame(rafIdRef.current)
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const session = sessionRef.current as any
+    if (session) {
+      try { session.stop()    } catch (_) {}
+      try { session.dispose() } catch (_) {}
     }
+    sessionRef.current = null
+    if (streamRef.current) {
+      streamRef.current.getTracks().forEach((t) => t.stop())
+      streamRef.current = null
+    }
+    const canvas = canvasRef.current
+    if (canvas) {
+      canvas.removeEventListener('pointermove', handlePointerMove)
+      canvas.removeEventListener('pointerdown', handlePointerDown)
+      // Clear the canvas so no ghost frame shows on restart
+      const ctx = canvas.getContext('2d')
+      if (ctx) ctx.clearRect(0, 0, canvas.width, canvas.height)
+    }
+    engineRef.current     = null
+    initializedRef.current = false
+    exhaleHeldRef.current  = false
+    guestBPMRef.current    = 90
+    bpmSamplesRef.current  = []
+    useGameStore.getState().reset()
   }, [canvasRef, handlePointerMove, handlePointerDown])
 
-  return { initGame, fireShot, startExhale, stopExhale }
+  // ── Cleanup on unmount ────────────────────────────────────────────────────
+  useEffect(() => {
+    return () => { resetGame() }
+  }, [resetGame])
+
+  return { initGame, fireShot, startExhale, stopExhale, resetGame }
 }
